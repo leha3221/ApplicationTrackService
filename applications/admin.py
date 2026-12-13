@@ -21,10 +21,10 @@ class StatusAdmin(admin.ModelAdmin):
 
 @admin.register(Request)
 class RequestAdmin(admin.ModelAdmin):
-    list_display = ("id", "employee", "category", "status", "date")
+    list_display = ("id", "employee", "category", "status", "date", "owner")
     list_filter = ("category", "status", "date")
     search_fields = ("employee__fio", "category__name", "status__name")
-    list_select_related = ("employee", "category", "status")
+    list_select_related = ("employee", "category", "status", "owner")
     date_hierarchy = "date"
     ordering = ("-date", "-id")
     list_per_page = 25

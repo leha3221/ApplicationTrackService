@@ -9,7 +9,9 @@
         <h1>Заявления</h1>
     </div>
     <span class="count-badge">Найдено: {{ page_obj.paginator.count }}</span>
-    <a class="btn btn-primary" href="{% url 'applications:create' %}">Создать заявление</a>
+    {% if perms.applications.submit_request %}
+        <a class="btn btn-primary" href="{% url 'applications:create' %}">Создать заявление</a>
+    {% endif %}
 </div>
 
 <form class="search-form" method="get" action="{% url 'applications:list' %}">

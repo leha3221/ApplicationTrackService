@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} — Кадровый сервис{% endblock %}
+{% block content %}
+<h1>{{ page_title }}</h1>
+<form method="post" class="form-panel">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="btn btn-primary" type="submit">{{ submit_label|default:"Сохранить" }}</button>
+</form>
+{% if request.resolver_match.url_name == "login" %}
+    <a href="{% url 'users:password-reset' %}">Забыли пароль?</a>
+{% endif %}
+{% endblock %}

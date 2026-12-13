@@ -1,0 +1,9 @@
+{% extends "users/form.html" %}
+{% block content %}
+{% if validlink %}
+    {{ block.super }}
+{% else %}
+    <h1>Ссылка недействительна</h1>
+    <a href="{% url 'users:password-reset' %}">Запросить новую ссылку</a>
+{% endif %}
+{% endblock %}

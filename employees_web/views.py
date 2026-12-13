@@ -59,11 +59,11 @@ def employee_list(request: HttpRequest) -> HttpResponse:
 
 
 def employee_detail(request: HttpRequest, employee_id: int) -> HttpResponse:
-    employee = get_object_or_404(
-        Employee.objects.prefetch_related(
-            "requests__category", "requests__status"
-        ),
-        pk=employee_id,
-    )
-    context = {"employee": employee, "requests": employee.requests.all()}
+    employee = get_object_or_404(Employee, pk=employee_id)
+    requests = employee.requests.none()
+    if request.user.is_authenticated:
+        requests = employee.requests.filter(owner=request.user).select_related(
+            "employee", "category", "status"
+        )
+    context = {"employee": employee, "requests": requests}
     return render(request, "employees_web/employee_detail.html", context)

@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
@@ -64,6 +65,14 @@ class Request(models.Model):
     slug = models.SlugField(
         max_length=50, unique=True, editable=False, default=generate_request_slug
     )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_requests",
+        verbose_name="Автор заявления",
+    )
     employee = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
@@ -92,6 +101,7 @@ class Request(models.Model):
         ordering = ["-date", "-pk"]
         verbose_name = "Кадровое заявление"
         verbose_name_plural = "Кадровые заявления"
+        permissions = [("submit_request", "Может подавать кадровые заявления")]
 
     def __str__(self) -> str:
         return f"Заявление №{self.pk} — {self.category} ({self.employee})"

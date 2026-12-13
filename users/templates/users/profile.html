@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Мой профиль — Кадровый сервис{% endblock %}
+{% block content %}
+<h1>Мой профиль</h1>
+<dl>
+    <dt>Логин</dt><dd>{{ user.username }}</dd>
+    <dt>Имя для отображения</dt><dd>{{ user.display_name|default:"Не указано" }}</dd>
+    <dt>Электронная почта</dt><dd>{{ user.email|default:"Не указана" }}</dd>
+</dl>
+<a class="btn btn-primary" href="{% url 'users:profile-edit' %}">Редактировать</a>
+<a class="btn btn-outline-primary" href="{% url 'users:password-change' %}">Сменить пароль</a>
+{% endblock %}

@@ -1,6 +1,8 @@
 from datetime import date
 
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -11,8 +13,13 @@ from .models import Category, Request, Status
 
 
 class RequestFormsAndViewsTests(TestCase):
+    def setUp(self):
+        self.client.force_login(self.owner)
+
     @classmethod
     def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user(username="owner")
+        cls.owner.groups.add(Group.objects.get(name="Авторы заявлений"))
         cls.employee = Employee.objects.create(
             fio="Тестовый Сотрудник", department="Кадры", age=30
         )
@@ -82,6 +89,7 @@ class RequestFormsAndViewsTests(TestCase):
 
     def test_edit_preserves_current_status(self):
         item = Request.objects.create(
+            owner=self.owner,
             employee=self.employee,
             category=self.category,
             status=self.second_status,
@@ -105,6 +113,7 @@ class RequestFormsAndViewsTests(TestCase):
 
     def test_withdrawal_requires_post_and_updates_status(self):
         item = Request.objects.create(
+            owner=self.owner,
             employee=self.employee,
             category=self.category,
             status=self.status,
@@ -121,12 +130,14 @@ class RequestFormsAndViewsTests(TestCase):
 
     def test_withdrawal_post_requires_csrf_token(self):
         item = Request.objects.create(
+            owner=self.owner,
             employee=self.employee,
             category=self.category,
             status=self.status,
             date=date(2026, 11, 1),
         )
         client = Client(enforce_csrf_checks=True)
+        client.force_login(self.owner)
         url = reverse("applications:withdraw", args=(item.pk,))
         page = client.get(reverse("applications:detail", args=(item.pk,)))
 
@@ -138,18 +149,21 @@ class RequestFormsAndViewsTests(TestCase):
 
     def test_request_manager_partitions_working_and_withdrawn_requests(self):
         active = Request.objects.create(
+            owner=self.owner,
             employee=self.employee,
             category=self.category,
             status=self.status,
             date=date(2026, 11, 1),
         )
         Request.objects.create(
+            owner=self.owner,
             employee=self.minor,
             category=self.category,
             status=self.rejected,
             date=date(2026, 11, 2),
         )
         withdrawn = Request.objects.create(
+            owner=self.owner,
             employee=self.minor,
             category=self.category,
             status=self.withdrawn,

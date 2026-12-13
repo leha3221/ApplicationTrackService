@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Доступ запрещён — Кадровый сервис{% endblock %}
+{% block content %}
+<h1>Доступ запрещён</h1>
+<p>У вашей учётной записи нет разрешения на это действие.</p>
+<a href="{% url 'homepage:index' %}">На главную</a>
+{% endblock %}

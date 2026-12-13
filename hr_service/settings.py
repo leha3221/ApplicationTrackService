@@ -1,11 +1,12 @@
 """Settings for the кадровые заявления Django project."""
 
 from importlib.util import find_spec
+from os import environ
 from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-SECRET_KEY = "django-insecure-local-development-key"
+SECRET_KEY = environ.get("DJANGO_SECRET_KEY", "django-insecure-local-development-key")
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 INTERNAL_IPS = ["127.0.0.1"]
@@ -20,6 +21,7 @@ INSTALLED_APPS = [
     "homepage",
     "employees_web",
     "applications",
+    "users",
 ]
 DEBUG_TOOLBAR_AVAILABLE = find_spec("debug_toolbar") is not None
 if DEBUG_TOOLBAR_AVAILABLE:
@@ -64,7 +66,19 @@ DATABASES = {
     }
 }
 
-AUTH_PASSWORD_VALIDATORS = []
+AUTH_USER_MODEL = "users.User"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+LOGIN_URL = "users:login"
+LOGIN_REDIRECT_URL = "applications:list"
+LOGOUT_REDIRECT_URL = "homepage:index"
+EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+EMAIL_FILE_PATH = BASE_DIR / "sent_emails"
+DEFAULT_FROM_EMAIL = "noreply@example.test"
 LANGUAGE_CODE = "ru-RU"
 TIME_ZONE = "Europe/Moscow"
 USE_I18N = True

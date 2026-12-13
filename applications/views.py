@@ -1,8 +1,10 @@
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.db.models import Avg, Count, F, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from employees_web.models import Employee
 from hr_service.view_mixins import DataMixin
@@ -11,7 +13,12 @@ from .forms import RequestFilterForm, RequestForm
 from .models import Category, Request, Status
 
 
-class RequestListView(DataMixin, ListView):
+class OwnedRequestsMixin:
+    def get_queryset(self):
+        return super().get_queryset().filter(owner=self.request.user)
+
+
+class RequestListView(LoginRequiredMixin, OwnedRequestsMixin, DataMixin, ListView):
     model = Request
     template_name = "applications/request_list.html"
     context_object_name = "requests"
@@ -19,7 +26,9 @@ class RequestListView(DataMixin, ListView):
 
     def get_queryset(self):
         self.filter_form = RequestFilterForm(self.request.GET or None)
-        requests = Request.objects.select_related("employee", "category", "status")
+        requests = super().get_queryset().select_related(
+            "employee", "category", "status"
+        )
         sort_fields = {
             "date": "date",
             "-date": "-date",
@@ -76,12 +85,16 @@ class RequestFormMixin(DataMixin):
         return context
 
 
-class RequestCreateView(RequestFormMixin, CreateView):
+class RequestCreateView(
+    LoginRequiredMixin, PermissionRequiredMixin, RequestFormMixin, CreateView
+):
+    permission_required = "applications.submit_request"
     page_title = "Новое заявление"
     submit_label = "Создать"
 
     def form_valid(self, form):
         item = form.instance
+        item.owner = self.request.user
         if item.employee.age < 18:
             initial_status_code = "5"
         elif item.employee.age > 70:
@@ -100,15 +113,23 @@ class RequestCreateView(RequestFormMixin, CreateView):
         return super().form_valid(form)
 
 
-class RequestUpdateView(RequestFormMixin, UpdateView):
+class RequestUpdateView(
+    LoginRequiredMixin, OwnedRequestsMixin, RequestFormMixin, UpdateView
+):
     pk_url_kwarg = "request_id"
     context_object_name = "item"
 
-    def dispatch(self, request, *args, **kwargs):
+    def get(self, request, *args, **kwargs):
         self.object = self.get_object()
         if self.object.status_id == Status.WITHDRAWN_CODE:
             return redirect(self.object)
-        return super().dispatch(request, *args, **kwargs)
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if self.object.status_id == Status.WITHDRAWN_CODE:
+            return redirect(self.object)
+        return super().post(request, *args, **kwargs)
 
     def get_object(self, queryset=None):
         if getattr(self, "object", None) is not None:
@@ -121,16 +142,19 @@ class RequestUpdateView(RequestFormMixin, UpdateView):
         return context
 
 
+@login_required
 @require_POST
 def request_withdraw(request: HttpRequest, request_id: int) -> HttpResponse:
-    item = get_object_or_404(Request, pk=request_id)
+    item = get_object_or_404(Request, pk=request_id, owner=request.user)
     withdrawn = get_object_or_404(Status, pk=Status.WITHDRAWN_CODE)
     item.status = withdrawn
     item.save(update_fields=("status",))
     return redirect(item)
 
 
-class RequestDetailView(DataMixin, DetailView):
+class RequestDetailView(
+    LoginRequiredMixin, OwnedRequestsMixin, DataMixin, DetailView
+):
     model = Request
     template_name = "applications/request_detail.html"
     context_object_name = "item"

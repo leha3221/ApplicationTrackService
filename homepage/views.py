@@ -27,3 +27,7 @@ def page_not_found(
     exception: Exception,
 ) -> HttpResponse:
     return render(request, "homepage/404.html", status=404)
+
+
+def permission_denied(request: HttpRequest, exception: Exception) -> HttpResponse:
+    return render(request, "homepage/403.html", status=403)
