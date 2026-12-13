@@ -419,3 +419,15 @@ python manage.py migrate
 Затем запустите `python manage.py runserver` и откройте /accounts/register/ или /accounts/login/. Пользовательские письма сохраняются в локальный каталог sent_emails/. Старые заявления без владельца доступны в админке, где администратор может назначить автора.
 
 Подробности: [ПР13](reports/PR13.md), [ПР14](reports/PR14.md).
+
+
+## Практическая работа 15
+
+Установите зависимости и запустите проверки:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pytest -q -p no:cacheprovider
+```
+
+Django использует отдельную тестовую базу. Для отдельного модуля передайте его путь, например `python -m pytest -q tests/test_django_users.py`. Состав сценариев описан в [отчёте ПР15](reports/PR15.md).
