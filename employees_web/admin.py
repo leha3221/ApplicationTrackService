@@ -14,7 +14,7 @@ class RequestInline(admin.TabularInline):
 
 @admin.register(Employee)
 class EmployeeAdmin(admin.ModelAdmin):
-    list_display = ("id", "fio", "department", "age")
+    list_display = ("id", "fio", "department", "age","experience")
     list_filter = ("department",)
     search_fields = ("fio", "department")
     ordering = ("fio", "id")

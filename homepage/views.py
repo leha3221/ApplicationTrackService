@@ -1,21 +1,25 @@
 from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.views.generic import TemplateView
 
 from applications.models import Request, Status
 from employees_web.models import Employee
+from hr_service.view_mixins import DataMixin
 
 
-def index(request: HttpRequest) -> HttpResponse:
-    employee_count = Employee.objects.aggregate(total=Count("pk"))["total"]
-    request_count = Request.objects.aggregate(total=Count("pk"))["total"]
-    status_stats = Status.objects.annotate(request_count=Count("requests"))
-    context = {
-        "employees_count": employee_count,
-        "requests_count": request_count,
-        "status_stats": status_stats,
-    }
-    return render(request, "homepage/index.html", context)
+class HomeView(DataMixin, TemplateView):
+    template_name = "homepage/index.html"
+    page_title = "Кадровый сервис"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(
+            employees_count=Employee.objects.count(),
+            requests_count=Request.objects.count(),
+            status_stats=Status.objects.annotate(request_count=Count("requests")),
+        )
+        return context
 
 
 def page_not_found(

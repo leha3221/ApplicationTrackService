@@ -1,5 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Greatest
 
 
 class Employee(models.Model):
@@ -8,6 +9,12 @@ class Employee(models.Model):
     age = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(120)],
         verbose_name="Возраст",
+    )
+    experience = models.GeneratedField(
+        expression=Greatest(models.F("age") - 20, models.Value(0)),
+        output_field=models.IntegerField(),
+        db_persist=True,
+        verbose_name="Стаж (лет)",
     )
 
     class Meta:

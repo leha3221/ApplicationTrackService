@@ -21,7 +21,7 @@
     {% endfor %}
     <button class="btn btn-primary" type="submit">{{ submit_label }}</button>
     {% if item %}
-        <a class="btn btn-outline-secondary" href="{% url 'applications:detail' item.id %}">Отмена</a>
+        <a class="btn btn-outline-secondary" href="{{ item.get_absolute_url }}">Отмена</a>
     {% else %}
         <a class="btn btn-outline-secondary" href="{% url 'applications:list' %}">Отмена</a>
     {% endif %}

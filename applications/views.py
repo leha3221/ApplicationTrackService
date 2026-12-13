@@ -1,65 +1,87 @@
-from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from django.views.decorators.http import require_POST
+
 from employees_web.models import Employee
+from hr_service.view_mixins import DataMixin
+
 from .forms import RequestFilterForm, RequestForm
 from .models import Category, Request, Status
 
 
-def request_list(request: HttpRequest) -> HttpResponse:
-    filter_form = RequestFilterForm(request.GET or None)
-    requests = Request.objects.select_related("employee", "category", "status")
-    sort_fields = {
-        "date": "date",
-        "-date": "-date",
-        "employee": "employee__fio",
-        "-employee": "-employee__fio",
-        "category": "category__name",
-        "-category": "-category__name",
-    }
-    cleaned = filter_form.cleaned_data if filter_form.is_valid() else {}
-    query = cleaned.get("q", "")
-    category = cleaned.get("category")
-    status = cleaned.get("status")
-    employee = cleaned.get("employee")
-    selected_date = cleaned.get("date")
-    exclude_rejected = cleaned.get("exclude_rejected", False)
-    sort = cleaned.get("sort") or "-date"
+class RequestListView(DataMixin, ListView):
+    model = Request
+    template_name = "applications/request_list.html"
+    context_object_name = "requests"
+    page_title = "Заявления"
 
-    if query:
-        requests = requests.filter(
-            Q(employee__fio__icontains=query)
-            | Q(category__name__icontains=query)
-            | Q(status__name__icontains=query)
+    def get_queryset(self):
+        self.filter_form = RequestFilterForm(self.request.GET or None)
+        requests = Request.objects.select_related("employee", "category", "status")
+        sort_fields = {
+            "date": "date",
+            "-date": "-date",
+            "employee": "employee__fio",
+            "-employee": "-employee__fio",
+            "category": "category__name",
+            "-category": "-category__name",
+        }
+        cleaned = (
+            self.filter_form.cleaned_data if self.filter_form.is_valid() else {}
         )
-    if category:
-        requests = requests.filter(category=category)
-    if status:
-        requests = requests.filter(status=status)
-    if employee:
-        requests = requests.filter(employee=employee)
-    if selected_date:
-        requests = requests.filter(date=selected_date)
-    if exclude_rejected:
-        requests = requests.exclude(status__name__icontains="отклонено")
+        query = cleaned.get("q", "")
+        category = cleaned.get("category")
+        status = cleaned.get("status")
+        employee = cleaned.get("employee")
+        selected_date = cleaned.get("date")
+        exclude_rejected = cleaned.get("exclude_rejected", False)
+        sort = cleaned.get("sort") or "-date"
 
-    requests = requests.order_by(sort_fields.get(sort, "-date"), "-pk")
-    page_obj = Paginator(requests, 10).get_page(request.GET.get("page"))
-    context = {
-        "requests": page_obj.object_list,
-        "page_obj": page_obj,
-        "filter_form": filter_form,
-        "filter_values": request.GET.copy(),
-    }
-    return render(request, "applications/request_list.html", context)
+        if query:
+            requests = requests.filter(
+                Q(employee__fio__icontains=query)
+                | Q(category__name__icontains=query)
+                | Q(status__name__icontains=query)
+            )
+        if category:
+            requests = requests.filter(category=category)
+        if status:
+            requests = requests.filter(status=status)
+        if employee:
+            requests = requests.filter(employee=employee)
+        if selected_date:
+            requests = requests.filter(date=selected_date)
+        if exclude_rejected:
+            requests = requests.exclude(status__name__icontains="отклонено")
+        return requests.order_by(sort_fields.get(sort, "-date"), "-pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["filter_form"] = self.filter_form
+        context["filter_values"] = self.request.GET
+        return context
 
 
-def request_create(request: HttpRequest) -> HttpResponse:
-    form = RequestForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        item = form.save(commit=False)
+class RequestFormMixin(DataMixin):
+    model = Request
+    form_class = RequestForm
+    template_name = "applications/request_form.html"
+    submit_label = "Сохранить"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["submit_label"] = self.submit_label
+        return context
+
+
+class RequestCreateView(RequestFormMixin, CreateView):
+    page_title = "Новое заявление"
+    submit_label = "Создать"
+
+    def form_valid(self, form):
+        item = form.instance
         if item.employee.age < 18:
             initial_status_code = "5"
         elif item.employee.age > 70:
@@ -73,47 +95,30 @@ def request_create(request: HttpRequest) -> HttpResponse:
                 "Не найден начальный статус заявления. "
                 "Проверьте справочник статусов.",
             )
-            return render(
-                request,
-                "applications/request_form.html",
-                {
-                    "form": form,
-                    "page_title": "Новое заявление",
-                    "submit_label": "Создать",
-                },
-            )
+            return self.form_invalid(form)
         item.status = initial_status
-        item.save()
-        return redirect("applications:detail", request_id=item.pk)
-    return render(
-        request,
-        "applications/request_form.html",
-        {
-            "form": form,
-            "page_title": "Новое заявление",
-            "submit_label": "Создать",
-        },
-    )
+        return super().form_valid(form)
 
 
-def request_update(request: HttpRequest, request_id: int) -> HttpResponse:
-    item = get_object_or_404(Request, pk=request_id)
-    if item.status_id == Status.WITHDRAWN_CODE:
-        return redirect("applications:detail", request_id=item.pk)
-    form = RequestForm(request.POST or None, instance=item)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        return redirect("applications:detail", request_id=item.pk)
-    return render(
-        request,
-        "applications/request_form.html",
-        {
-            "form": form,
-            "page_title": f"Редактирование заявления № {item.pk}",
-            "submit_label": "Сохранить",
-            "item": item,
-        },
-    )
+class RequestUpdateView(RequestFormMixin, UpdateView):
+    pk_url_kwarg = "request_id"
+    context_object_name = "item"
+
+    def dispatch(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if self.object.status_id == Status.WITHDRAWN_CODE:
+            return redirect(self.object)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_object(self, queryset=None):
+        if getattr(self, "object", None) is not None:
+            return self.object
+        return super().get_object(queryset)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = f"Редактирование заявления № {self.object.pk}"
+        return context
 
 
 @require_POST
@@ -122,15 +127,20 @@ def request_withdraw(request: HttpRequest, request_id: int) -> HttpResponse:
     withdrawn = get_object_or_404(Status, pk=Status.WITHDRAWN_CODE)
     item.status = withdrawn
     item.save(update_fields=("status",))
-    return redirect("applications:detail", request_id=item.pk)
+    return redirect(item)
 
 
-def request_detail(request: HttpRequest, request_id: int) -> HttpResponse:
-    item = get_object_or_404(
-        Request.objects.select_related("employee", "category", "status"),
-        pk=request_id,
-    )
-    return render(request, "applications/request_detail.html", {"item": item})
+class RequestDetailView(DataMixin, DetailView):
+    model = Request
+    template_name = "applications/request_detail.html"
+    context_object_name = "item"
+    pk_url_kwarg = "request_id"
+    page_title = "Карточка заявления"
+
+    def get_queryset(self):
+        return super().get_queryset().select_related(
+            "employee", "category", "status"
+        )
 
 
 def statistics(request: HttpRequest) -> HttpResponse:

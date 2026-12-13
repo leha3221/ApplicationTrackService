@@ -2,7 +2,7 @@
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between gap-2">
             <h2 class="h5 card-title">
-                <a class="card-link" href="{% url 'applications:detail' item.id %}">
+                <a class="card-link" href="{{ item.get_absolute_url }}">
                     Заявление № {{ item.id }}
                 </a>
             </h2>

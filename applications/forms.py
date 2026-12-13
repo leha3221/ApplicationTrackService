@@ -1,4 +1,5 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from employees_web.models import Employee
@@ -92,3 +93,29 @@ class RequestForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["date"].initial = timezone.localdate()
+
+    def clean_date(self):
+        date = self.cleaned_data["date"]
+        if date > timezone.localdate():
+            raise ValidationError("Дата подачи не может быть в будущем.")
+        return date
+
+    def clean(self):
+        cleaned_data = super().clean()
+        employee = cleaned_data.get("employee")
+        category = cleaned_data.get("category")
+        date = cleaned_data.get("date")
+        if employee is None or category is None or date is None:
+            return cleaned_data
+
+        active_requests = Request.objects.active().filter(
+            employee=employee, category=category, date=date
+        )
+        if self.instance.pk is not None:
+            active_requests = active_requests.exclude(pk=self.instance.pk)
+        if active_requests.exists():
+            raise ValidationError(
+                "У сотрудника уже есть активное заявление этого типа "
+                "на эту дату."
+            )
+        return cleaned_data

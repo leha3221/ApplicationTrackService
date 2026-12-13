@@ -5,14 +5,15 @@ from . import views
 
 app_name = "applications"
 urlpatterns = [
-    path("", views.request_list, name="list"),
+    path("", views.RequestListView.as_view(), name="list"),
     path("statistics/", views.statistics, name="statistics"),
-    path("new/", views.request_create, name="create"),
-    path("<int:request_id>/edit/", views.request_update, name="update"),
+    path("new/", views.RequestCreateView.as_view(), name="create"),
+    path("<int:request_id>/edit/", views.RequestUpdateView.as_view(), name="update"),
     path(
         "<int:request_id>/withdraw/",
         views.request_withdraw,
         name="withdraw",
     ),
-    path("<int:request_id>/", views.request_detail, name="detail"),
+    path("<int:request_id>/", views.RequestDetailView.as_view(), name="detail"),
+    path("<slug:slug>/", views.RequestDetailView.as_view(), name="detail-by-slug"),
 ]

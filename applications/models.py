@@ -1,6 +1,13 @@
+from uuid import uuid4
+
 from django.db import models
+from django.urls import reverse
 
 from employees_web.models import Employee
+
+
+def generate_request_slug():
+    return f"zayavlenie-{uuid4().hex}"
 
 
 class RequestQuerySet(models.QuerySet):
@@ -54,6 +61,9 @@ class Status(models.Model):
 class Request(models.Model):
     objects = RequestQuerySet.as_manager()
 
+    slug = models.SlugField(
+        max_length=50, unique=True, editable=False, default=generate_request_slug
+    )
     employee = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
@@ -85,3 +95,6 @@ class Request(models.Model):
 
     def __str__(self) -> str:
         return f"Заявление №{self.pk} — {self.category} ({self.employee})"
+
+    def get_absolute_url(self):
+        return reverse("applications:detail-by-slug", kwargs={"slug": self.slug})
